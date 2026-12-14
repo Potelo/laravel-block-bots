@@ -69,6 +69,8 @@ LUA;
      * Returns the value of the access counter
      *
      * @return int|string
+     * @throws \InvalidArgumentException If the increment frequency is unsupported.
+     * @throws \UnexpectedValueException If Redis does not return an integer hit count.
      */
     public function countHits($incrementHits = true, $frequency = 'daily')
     {
@@ -82,7 +84,12 @@ LUA;
             throw new \InvalidArgumentException('Unsupported rate limit frequency: ' . $frequency);
         }
 
-        return Redis::eval(self::INCREMENT_HITS, 1, $this->key, $timeout);
+        $hits = Redis::eval(self::INCREMENT_HITS, 1, $this->key, $timeout);
+        if (!is_int($hits)) {
+            throw new \UnexpectedValueException('Redis did not return an integer hit count.');
+        }
+
+        return $hits;
     }
 
     /**

@@ -26,6 +26,10 @@ class BlockResponsesTest extends TestCase
         Redis::set($key, 10);
         if ($ttl > 0) {
             Redis::expire($key, $ttl);
+        } else {
+            // Keep local time between 06:00 and 18:00 so Redis cannot round the restored TTL to zero.
+            Config::set('block-bots.timezone', gmdate('G') < 12 ? '+06:00' : '-06:00');
+            $expectedReset = Carbon::tomorrow(config('block-bots.timezone'))->timestamp;
         }
         if ($fake) {
             Redis::sadd(config('block-bots.fake_bot_list_key'), '192.0.2.10');
@@ -44,7 +48,6 @@ class BlockResponsesTest extends TestCase
             $this->assertGreaterThanOrEqual($ttl - 1, $actual);
             $this->assertLessThanOrEqual($ttl, $actual);
         } else {
-            $expectedReset = Carbon::tomorrow(config('block-bots.timezone'))->timestamp;
             $this->assertSame(11, (int) Redis::get($key));
             $this->assertTrue($response->headers->has('Retry-After'));
             $this->assertEqualsWithDelta($expectedReset, time() + (int) $response->headers->get('Retry-After'), 2);
