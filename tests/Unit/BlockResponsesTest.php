@@ -2,6 +2,7 @@
 
 namespace Potelo\LaravelBlockBots\Tests\Unit;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
@@ -43,7 +44,10 @@ class BlockResponsesTest extends TestCase
             $this->assertGreaterThanOrEqual($ttl - 1, $actual);
             $this->assertLessThanOrEqual($ttl, $actual);
         } else {
-            $this->assertFalse($response->headers->has('Retry-After'));
+            $expectedReset = Carbon::tomorrow(config('block-bots.timezone'))->timestamp;
+            $this->assertSame(11, (int) Redis::get($key));
+            $this->assertTrue($response->headers->has('Retry-After'));
+            $this->assertEqualsWithDelta($expectedReset, time() + (int) $response->headers->get('Retry-After'), 2);
         }
     }
 
