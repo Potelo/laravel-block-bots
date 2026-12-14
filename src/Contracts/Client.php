@@ -31,6 +31,9 @@ class Client
     public $logKey;
     public $url;
 
+    private $baseHitKey;
+    private $lastHitKey;
+
     /**
      * @var \Potelo\LaravelBlockBots\Contracts\Configuration
      */
@@ -64,6 +67,15 @@ class Client
      */
     public function countHits($incrementHits = true, $frequency = 'daily')
     {
+        // Keep custom client keys and preserve existing daily counters.
+        if ($this->key !== $this->lastHitKey) {
+            $this->baseHitKey = $this->key;
+        }
+        $this->key = $frequency === 'daily'
+            ? $this->baseHitKey
+            : "block_bot:hits_by_frequency:{$frequency}:{$this->baseHitKey}";
+        $this->lastHitKey = $this->key;
+
         if (!Redis::exists($this->key)) {
             if ($incrementHits) {
                 Redis::set($this->key, 1);
