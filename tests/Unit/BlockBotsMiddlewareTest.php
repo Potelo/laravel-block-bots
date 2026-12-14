@@ -14,6 +14,37 @@ use Potelo\LaravelBlockBots\Jobs\ProcessLogWithIpInfo;
 
 class BlockBotsMiddlewareTest extends TestCase
 {
+    public function test_rate_limits_with_different_frequencies_have_separate_counters()
+    {
+        Queue::fake();
+        $middleware = new BlockBots();
+        $request = Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR' => '192.0.2.11',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_USER_AGENT' => 'Browser',
+        ]);
+        $next = function () {
+            return 'ok';
+        };
+
+        Redis::setex('block_bot:hits:192.0.2.11', 120, 1);
+
+        $this->assertSame('ok', $middleware->handle($request, $next, 1, 'hourly'));
+        $hourlyResponse = $middleware->handle($request, $next, 1, 'hourly');
+        $this->assertSame(429, $hourlyResponse->getStatusCode());
+        $this->assertEqualsWithDelta(3600, (int) $hourlyResponse->headers->get('Retry-After'), 2);
+        $this->assertSame(1, (int) Redis::get('block_bot:hits:192.0.2.11'));
+
+        $dailyResponse = $middleware->handle($request, $next, 1, 'daily');
+        $this->assertSame(429, $dailyResponse->getStatusCode());
+        $this->assertEqualsWithDelta(120, (int) $dailyResponse->headers->get('Retry-After'), 2);
+
+        $this->artisan('block-bots:list-hits')
+            ->expectsOutput('192.0.2.11 : 2')
+            ->expectsOutput('192.0.2.11 (hourly) : 2')
+            ->assertExitCode(0);
+    }
+
     public function test_weekly_limit_expires_next_monday_in_the_configured_timezone()
     {
         Queue::fake();

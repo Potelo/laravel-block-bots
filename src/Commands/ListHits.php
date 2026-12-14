@@ -47,11 +47,18 @@ class ListHits extends Command
     {
         $this->info("List of IPs hits:");
         
-        $keys = Redis::keys('block_bot:hits*');
-        
-        foreach ($keys as $key) {
-            $key = str($key)->afterLast(':');
-            $this->info($key . " : " . Redis::get("block_bot:hits:{$key}"));
+        foreach (Redis::keys('block_bot:hits:*') as $key) {
+            $key = strstr($key, 'block_bot:hits:');
+            $id = substr($key, strlen('block_bot:hits:'));
+            $this->info($id . " : " . Redis::get($key));
+        }
+
+        foreach (Redis::keys('block_bot:hits_by_frequency:*:block_bot:hits:*') as $key) {
+            $key = strstr($key, 'block_bot:hits_by_frequency:');
+            $scopedKey = substr($key, strlen('block_bot:hits_by_frequency:'));
+            list($frequency, $clientKey) = explode(':', $scopedKey, 2);
+            $id = substr($clientKey, strlen('block_bot:hits:'));
+            $this->info($id . " (" . $frequency . ") : " . Redis::get($key));
         }
     }
 }

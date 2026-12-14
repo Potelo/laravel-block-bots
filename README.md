@@ -82,6 +82,9 @@ Where:
 - **100**: is the number of pages an IP can access every day
 - **daily**: is the time period. Options: `hourly`, `daily`, `weekly`, `monthly`, `annually`. Weekly limits reset Monday at midnight in the configured timezone.
 
+Routes using the same frequency share a counter for each client. Different frequencies have separate counters.
+After upgrading, non-daily limits start with fresh counters. The existing counter remains assigned to the daily limit until it expires.
+
 ## IPv6 Support
 
 This package has native IPv6 support with **prefix-based rate limiting**.
