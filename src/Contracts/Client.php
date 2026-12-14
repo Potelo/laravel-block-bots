@@ -10,6 +10,14 @@ use Potelo\LaravelBlockBots\Jobs\ProcessLogWithIpInfo;
 
 class Client
 {
+    private const INCREMENT_HITS = <<<'LUA'
+local hits = redis.call('INCR', KEYS[1])
+if redis.call('TTL', KEYS[1]) == -1 then
+    redis.call('EXPIREAT', KEYS[1], ARGV[1])
+end
+return hits
+LUA;
+
     public $id;
     
     /**
@@ -60,23 +68,28 @@ class Client
     /**
      * Returns the value of the access counter
      *
-     * @return int
+     * @return int|string
+     * @throws \InvalidArgumentException If the increment frequency is unsupported.
+     * @throws \UnexpectedValueException If Redis does not return an integer hit count.
      */
     public function countHits($incrementHits = true, $frequency = 'daily')
     {
-        if (!Redis::exists($this->key)) {
-            if ($incrementHits) {
-                Redis::set($this->key, 1);
-                Redis::expireat($this->key, $this->getTimeoutAt($frequency));
-            }
-            return 1;
+        if (!$incrementHits) {
+            $hits = Redis::get($this->key);
+            return $hits === null || $hits === false ? 1 : $hits;
         }
 
-        if ($incrementHits) {
-            return Redis::incr($this->key);
-        } else {
-            return Redis::get($this->key);
+        $timeout = $this->getTimeoutAt($frequency);
+        if ($timeout === null) {
+            throw new \InvalidArgumentException('Unsupported rate limit frequency: ' . $frequency);
         }
+
+        $hits = Redis::eval(self::INCREMENT_HITS, 1, $this->key, $timeout);
+        if (!is_int($hits)) {
+            throw new \UnexpectedValueException('Redis did not return an integer hit count.');
+        }
+
+        return $hits;
     }
 
     /**
