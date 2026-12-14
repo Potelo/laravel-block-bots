@@ -162,7 +162,7 @@ class BotIpProviderTest extends TestCase
         $this->assertTrue($this->allowed('192.0.2.1'));
         $this->assertTrue($this->allowed('2001:db8::1'));
         $this->assertFalse($this->allowed('2001:db8::2'));
-        $this->assertFalse(Redis::sismember(config('block-bots.whitelist_key'), '2001:db8::'));
+        $this->assertFalse((bool) Redis::sismember(config('block-bots.whitelist_key'), '2001:db8::'));
     }
 
     public function test_resolver_reads_only_the_selected_dynamic_snapshot()
