@@ -101,6 +101,8 @@ class Client
                 return Carbon::now($this->options->timezone)->addHour(1)->timestamp;
             case 'daily':
                 return Carbon::tomorrow($this->options->timezone)->startOfDay()->timestamp;
+            case 'weekly':
+                return Carbon::now($this->options->timezone)->addWeek()->startOfWeek(Carbon::MONDAY)->timestamp;
             case 'monthly':
                 return (new Carbon('first day of next month', $this->options->timezone))->firstOfMonth()->startOfDay()->timestamp;
             case 'annually':

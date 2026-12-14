@@ -80,7 +80,7 @@ protected $middlewareGroups = [
 Where:
 
 - **100**: is the number of pages an IP can access every day
-- **daily**: is the time period. Options: `hourly`, `daily`, `weekly`, `monthly`, `annually`
+- **daily**: is the time period. Options: `hourly`, `daily`, `weekly`, `monthly`, `annually`. Weekly limits reset Monday at midnight in the configured timezone.
 
 ## IPv6 Support
 
