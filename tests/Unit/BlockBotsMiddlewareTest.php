@@ -2,6 +2,7 @@
 
 namespace Potelo\LaravelBlockBots\Tests\Unit;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -13,6 +14,28 @@ use Potelo\LaravelBlockBots\Jobs\ProcessLogWithIpInfo;
 
 class BlockBotsMiddlewareTest extends TestCase
 {
+    public function test_weekly_limit_expires_next_monday_in_the_configured_timezone()
+    {
+        Queue::fake();
+        Config::set('block-bots.timezone', 'America/Sao_Paulo');
+        $middleware = new BlockBots();
+        $request = Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR' => '192.0.2.10',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_USER_AGENT' => 'Browser',
+        ]);
+        $next = function () {
+            return 'ok';
+        };
+
+        $expectedReset = Carbon::now('America/Sao_Paulo')->next(Carbon::MONDAY)->timestamp;
+        $this->assertSame('ok', $middleware->handle($request, $next, 1, 'weekly'));
+
+        $response = $middleware->handle($request, $next, 1, 'weekly');
+        $this->assertSame(429, $response->getStatusCode());
+        $this->assertEqualsWithDelta($expectedReset, time() + (int) $response->headers->get('Retry-After'), 2);
+    }
+
     public function test_should_block_after_limit()
     {
         Queue::fake();
